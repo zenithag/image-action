@@ -28,6 +28,22 @@ function billingPeriod(value: string) {
   return ""
 }
 
+// A seção de planos é opcional: se o banco estiver indisponível, a home
+// continua no ar sem ela em vez de responder 500.
+async function loadPublicPlans() {
+  try {
+    const [planCatalog, channelPlans] = await Promise.all([getPlanCatalog(), getChannelPlanLimitMap()])
+    return Object.values(planCatalog).filter((plan) => plan.enabled).map((plan) => ({
+      ...plan,
+      period: billingPeriod(plan.cycle),
+      limits: channelPlans[plan.planCode] ?? { conversationsLimit: 0, catalogIncluded: false },
+    }))
+  } catch (error) {
+    console.error("[home] Falha ao carregar planos públicos", error)
+    return []
+  }
+}
+
 const heroDemoItem = {
   id: "banheiro-hero",
   tabLabel: "Acabamento",
@@ -160,12 +176,7 @@ const homeFaq = [
 
 export async function HomePage() {
   const homeCta = CTA_MESSAGES.home
-  const [planCatalog, channelPlans] = await Promise.all([getPlanCatalog(), getChannelPlanLimitMap()])
-  const publicPlans = Object.values(planCatalog).filter((plan) => plan.enabled).map((plan) => ({
-    ...plan,
-    period: billingPeriod(plan.cycle),
-    limits: channelPlans[plan.planCode] ?? { conversationsLimit: 0, catalogIncluded: false },
-  }))
+  const publicPlans = await loadPublicPlans()
 
   return (
     <>

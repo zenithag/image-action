@@ -52,7 +52,13 @@ async function ensureTable() {
     )
   `).then(() => undefined)
 
-  await tableReady
+  try {
+    await tableReady
+  } catch (error) {
+    // Não guardar a falha: a próxima chamada tenta de novo quando o banco voltar.
+    tableReady = null
+    throw error
+  }
 
   return activePool
 }
